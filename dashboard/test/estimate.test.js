@@ -60,7 +60,7 @@ test('subscription usage counts as value, not spend', () => {
 test('carbon and water scale from energy, with a range', () => {
   const a = est.assess({ model: 'gpt-4o', billing: 'api', outputTokens: 1e6 }, cfg);
   assert.ok(Math.abs(a.co2Kg.mid - a.energyKwh.mid * 0.384) < 1e-12);
-  assert.ok(Math.abs(a.waterL.mid - a.energyKwh.mid * 1.1) < 1e-12);
+  assert.ok(Math.abs(a.waterL.mid - a.energyKwh.mid * 0.35) < 1e-12);
   assert.ok(a.energyKwh.low < a.energyKwh.mid && a.energyKwh.mid < a.energyKwh.high);
 });
 
@@ -75,9 +75,9 @@ test('worked example: Claude Code turn with caching (see METHODOLOGY.md)', () =>
   // Price ($/MTok 5 in, 25 out, 0.5 cache read, 6.25 5-min write, 10 1-hour write):
   //   300×5 + 120000×0.5 + 1500×6.25 + 500×10 + 1500×25 = 1500 + 60000 + 9375 + 5000 + 37500 = 113,375 → $0.113375
   assert.ok(Math.abs(a.apiEquivalentUsd - 0.113375) < 1e-12, String(a.apiEquivalentUsd));
-  // Carbon at 0.384 kg/kWh, water at 1.1 L/kWh
+  // Carbon at 0.384 kg/kWh, water at 0.35 L/kWh
   assert.ok(Math.abs(a.co2Kg.mid * 1000 - 3.966 * 0.384) < 1e-9);
-  assert.ok(Math.abs(a.waterL.mid * 1000 - 3.966 * 1.1) < 1e-9);
+  assert.ok(Math.abs(a.waterL.mid * 1000 - 3.966 * 0.35) < 1e-9);
 });
 
 test('provider inference', () => {

@@ -19,9 +19,10 @@ module.exports = {
   // Calibrated so a mid-size model answering a typical chat turn
   // (~1k tokens in, ~500 out) lands at ~0.3 Wh, matching published figures:
   //   Google, Aug 2025: median Gemini Apps text prompt = 0.24 Wh, 0.03 gCO2e, 0.26 mL water
-  //   OpenAI (Altman), Jun 2025: average ChatGPT query ≈ 0.34 Wh
+  //   OpenAI, Dec 2026: median ChatGPT/Codex query = 0.33 Wh (mean 2.9 Wh, 90th percentile 2.7 Wh)
+  //   Microsoft researchers (Joule, 2026): 0.31 Wh for a 300-token reply from a large model
   //   Epoch AI, Feb 2025: typical GPT-4o query ≈ 0.3 Wh
-  // Larger tiers scale with active parameters (Jegham et al. 2025, "How Hungry is AI?").
+  // Larger tiers scale with model size (an assumption; see METHODOLOGY.md section 3).
   // ---------------------------------------------------------------------------
   energy: {
     tiers: {
@@ -47,9 +48,11 @@ module.exports = {
     byProvider: {}
   },
   water: {
-    // Google's 0.26 mL per 0.24 Wh prompt ≈ 1.1 L/kWh (on-site cooling only).
-    defaultLitresPerKwh: 1.1,
-    byProvider: {}
+    // On-site cooling only. 0.35 L/kWh is in line with OpenAI's measured mean
+    // (0.97 mL per 2.9 Wh, Dec 2026), Microsoft's fleet (0.27) and the US average.
+    // Google's data centres use more: 0.26 mL per 0.24 Wh prompt ≈ 1.1 L/kWh.
+    defaultLitresPerKwh: 0.35,
+    byProvider: { google: 1.1 }
   },
 
   equivalents: {
@@ -108,8 +111,9 @@ module.exports = {
     'gemini-3-pro':       { input: 2, output: 12, cacheRead: 0.20, tier: 'medium' },
     'gemini-2.5-pro':     { input: 1.25, output: 10, cacheRead: 0.31, tier: 'medium' },
     'gemini-2.5-flash-lite': { input: 0.10, output: 0.40, cacheRead: 0.025, tier: 'small' },
-    'gemini-2.5-flash':   { input: 0.30, output: 2.50, cacheRead: 0.075, tier: 'small' },
-    'gemini-2.0-flash':   { input: 0.10, output: 0.40, cacheRead: 0.025, tier: 'small' },
+    // Flash is medium: Google's measured 0.24 Wh median was for an app running mostly Flash.
+    'gemini-2.5-flash':   { input: 0.30, output: 2.50, cacheRead: 0.075, tier: 'medium' },
+    'gemini-2.0-flash':   { input: 0.10, output: 0.40, cacheRead: 0.025, tier: 'medium' },
     // Others (verify)
     'deepseek-chat':      { input: 0.27, output: 1.10, cacheRead: 0.07, tier: 'medium' },
     'deepseek-reasoner':  { input: 0.55, output: 2.19, cacheRead: 0.14, tier: 'medium' },
@@ -127,9 +131,10 @@ module.exports = {
 
   // Regexes tried in order when a model has no price entry.
   tierRules: [
-    { pattern: 'fable|mythos|gpt-4\\.5|o1-pro|o3-pro', tier: 'xlarge' },
+    { pattern: 'fable|mythos|gpt-4\\.5|o1-pro|o3-pro|gpt-5[.\\d]*-pro', tier: 'xlarge' },
     { pattern: 'opus|ultra|-405b|grok-4(?!.*mini)', tier: 'large' },
-    { pattern: 'haiku|mini|nano|flash|lite|small|-8b|-7b|-3b|gemma', tier: 'small' }
+    // "mini" as a word of its own: "gemini" is not a mini model.
+    { pattern: 'haiku|(^|[^a-z])mini([^a-z]|$)|nano|lite|small|-8b|-7b|-3b|gemma', tier: 'small' }
   ],
 
   // Flat-fee plans (ChatGPT Plus, Claude Max, Gemini Advanced, Cursor...).

@@ -12,7 +12,7 @@
   // Energy per item, from METHODOLOGY.md: a typical medium-model reply (section 3),
   // a generated image (Luccioni et al. 2023) and a coding-agent turn (worked example C).
   var WH = { chat: 0.3, image: 2.9, agent: 4 };
-  var WATER_ML_PER_WH = 1.1;          // 1.1 L/kWh, METHODOLOGY.md section 5
+  var WATER_ML_PER_WH = 0.35;         // 0.35 L/kWh, METHODOLOGY.md section 5
   var RANGE = { low: 0.4, high: 3 };  // likely range shown everywhere
   var REFERENCE = ['US', 'GB', 'IN', 'NG'];
 

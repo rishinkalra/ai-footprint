@@ -25,15 +25,18 @@
     xlarge: { input: 10, output: 50 }
   };
 
+  // Gemini Flash counts as medium: Google measured 0.24 Wh for the median Gemini
+  // app prompt when Flash was the app's main model, which is the medium figure.
   var TIER_RULES = [
-    { pattern: /fable|mythos|gpt-4\.5|o1-pro|o3-pro|deep-?research/, tier: 'xlarge' },
+    { pattern: /fable|mythos|gpt-4\.5|o1-pro|o3-pro|gpt-5[.\d]*-pro|deep-?research/, tier: 'xlarge' },
     { pattern: /opus|ultra|-405b/, tier: 'large' },
-    { pattern: /haiku|mini|nano|flash|lite|small|-8b|-7b|-3b|gemma/, tier: 'small' }
+    // "mini" as a word of its own: "gemini" is not a mini model.
+    { pattern: /haiku|(^|[^a-z])mini([^a-z]|$)|nano|lite|small|-8b|-7b|-3b|gemma/, tier: 'small' }
   ];
 
   // Reasoning ("thinking") models write hidden tokens the page never shows.
   // We multiply visible output by this factor for them.
-  var REASONING_PATTERN = /thinking|reason|(^|[^a-z])o[134]([^a-z]|$)|-r1|deep-?research|\bpro\b/;
+  var REASONING_PATTERN = /thinking|reason|extended|(^|[^a-z])o[134]([^a-z]|$)|-r1|deep-?research|\bpro\b/;
   var REASONING_OUTPUT_MULTIPLIER = 4;
 
   // Generated image: ~2.9 Wh (Luccioni et al. 2023, "Power Hungry Processing").
@@ -48,13 +51,21 @@
     // Ember 2025 lifecycle grid intensity of the US, where most chat AI runs.
     // Pages pass the user's chosen basis (see regions.js); this is the fallback.
     carbonKgPerKwh: 0.384,
-    waterLitresPerKwh: 1.1,
+    // On-site cooling water. 0.35 L/kWh is in line with OpenAI's measured mean
+    // (0.97 mL per 2.9 Wh, Dec 2026), Microsoft's fleet (0.27) and the US average.
+    waterLitresPerKwh: 0.35,
     uncertainty: { low: 0.4, high: 3.0 },
     charsPerToken: 4,
     maxContextTokens: 128000,
     longThreadTokens: 20000,
     freshChatTokens: 2000
   };
+
+  // Google's data centres use more cooling water: 0.26 mL per 0.24 Wh prompt.
+  var WATER_BY_SITE = { gemini: 1.1 };
+  function waterFactor(siteId) {
+    return WATER_BY_SITE[siteId] != null ? WATER_BY_SITE[siteId] : DEFAULTS.waterLitresPerKwh;
+  }
 
   var EQUIVALENTS = {
     phoneChargeWh: 15,
@@ -101,6 +112,7 @@
     var wh = (effectiveInput / 1000) * t.inputWhPer1k + (output / 1000) * t.outputWhPer1k + (turn.images || 0) * IMAGE_WH;
     var price = TIER_PRICES[tier] || TIER_PRICES.medium;
     var kgPerKwh = s.carbonKgPerKwh != null ? s.carbonKgPerKwh : DEFAULTS.carbonKgPerKwh;
+    var lPerKwh = s.waterLitresPerKwh != null ? s.waterLitresPerKwh : DEFAULTS.waterLitresPerKwh;
     return {
       tier: tier,
       reasoning: reasoning,
@@ -109,7 +121,7 @@
       outputTokens: output,
       wh: wh,
       co2g: wh * kgPerKwh,                     // kg/kWh == g/Wh
-      waterMl: wh * DEFAULTS.waterLitresPerKwh,  // L/kWh == mL/Wh
+      waterMl: wh * lPerKwh,                   // L/kWh == mL/Wh
       apiValueUsd: ((input - cached) * price.input + cached * price.input * CACHE_READ_FACTOR + output * price.output) / 1e6
     };
   }
@@ -199,6 +211,7 @@
 
   return {
     TIERS: TIERS, TIER_PRICES: TIER_PRICES, DEFAULTS: DEFAULTS, EQUIVALENTS: EQUIVALENTS,
+    WATER_BY_SITE: WATER_BY_SITE, waterFactor: waterFactor,
     CACHE_READ_FACTOR: CACHE_READ_FACTOR, CACHE_TTL_MS: CACHE_TTL_MS,
     IMAGE_WH: IMAGE_WH, REASONING_OUTPUT_MULTIPLIER: REASONING_OUTPUT_MULTIPLIER,
     tierFor: tierFor, isReasoning: isReasoning, tokensFromChars: tokensFromChars,

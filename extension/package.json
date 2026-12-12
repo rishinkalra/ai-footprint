@@ -5,7 +5,7 @@
   "description": "Browser extension: estimated energy, carbon, water and cost of AI chat replies",
   "scripts": {
     "test": "node --test 'test/*.test.js'",
-    "test:e2e": "node test/e2e/extension.e2e.js",
+    "test:e2e": "node test/e2e/extension.e2e.js && node test/e2e/detection.e2e.js",
     "build": "node tools/build.js",
     "render": "node store/render.js",
     "lint:firefox": "node tools/build.js && npx -y addons-linter dist/firefox"

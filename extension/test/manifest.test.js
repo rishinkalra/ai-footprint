@@ -73,3 +73,36 @@ test('Safari build: non-persistent background page, otherwise identical', () => 
   assert.deepEqual(sf.permissions, ch.permissions);
   assert.equal(sf.browser_specific_settings, undefined);
 });
+
+test('model is read from the reply, else from the site model menu', () => {
+  const byId = {};
+  sites.SITES.forEach(s => { byId[s.id] = s; });
+  const doc = text => ({ querySelector: () => ({ textContent: text }) });
+  assert.equal(sites.modelFor(byId.claude, null, doc(' Opus 4.5 ')), 'claude-opus-4.5');
+  assert.equal(sites.modelFor(byId.claude, null, doc('Sonnet 4.5')), 'claude-sonnet-4.5');
+  assert.equal(sites.modelFor(byId.claude, null, doc('Share')), null, 'unrelated text is ignored');
+  assert.equal(sites.modelFor(byId.gemini, null, doc('Fast')), 'gemini-flash');
+  assert.equal(sites.modelFor(byId.gemini, null, doc('Thinking')), 'gemini-flash-thinking');
+  assert.equal(sites.modelFor(byId.gemini, null, doc('2.5 Pro')), 'gemini-2.5-pro');
+  assert.equal(sites.modelFor(byId.chatgpt, null, doc('ChatGPT 5.2 Thinking')), 'gpt-5.2-thinking');
+  assert.equal(sites.modelFor(byId.chatgpt, null, doc('ChatGPT')), null);
+  assert.equal(sites.modelFor(byId.grok, null, doc('Grok 4')), null, 'no menu known for this site');
+  assert.equal(sites.modelFor(byId.claude, null, { querySelector: () => null }), null);
+  const reply = { closest: () => null, querySelector: () => null, getAttribute: () => 'gpt-5-mini' };
+  assert.equal(sites.modelFor(byId.chatgpt, reply, doc('ChatGPT 5 Thinking')), 'gpt-5-mini', 'the reply itself wins');
+});
+
+test('only images the AI made are counted, not pictures from the web', () => {
+  const byId = {};
+  sites.SITES.forEach(s => { byId[s.id] = s; });
+  const g = sites.isGeneratedImage;
+  assert.equal(g(byId.chatgpt, 'https://files.oaiusercontent.com/file-1.png', null, 'chatgpt.com'), true);
+  assert.equal(g(byId.chatgpt, 'https://chatgpt.com/backend-api/estuary/content?id=file_1', null, 'chatgpt.com'), true);
+  assert.equal(g(byId.chatgpt, 'blob:https://chatgpt.com/1234', null, 'chatgpt.com'), true);
+  assert.equal(g(byId.chatgpt, 'https://images.example.org/thumb.png', null, 'chatgpt.com'), false, 'web image');
+  assert.equal(g(byId.chatgpt, 'https://files.oaiusercontent.com/file-1.png', 'example.org', 'chatgpt.com'), false, 'inside a link to another site');
+  assert.equal(g(byId.gemini, 'https://lh3.googleusercontent.com/gg/abc', null, 'gemini.google.com'), true);
+  assert.equal(g(byId.gemini, 'https://encrypted-tbn0.gstatic.com/images?q=1', null, 'gemini.google.com'), false);
+  assert.equal(g(byId.claude, 'blob:https://claude.ai/1', null, 'claude.ai'), false, 'Claude does not generate images');
+  assert.equal(g(byId.copilot, 'not a url', null, 'copilot.microsoft.com'), false);
+});

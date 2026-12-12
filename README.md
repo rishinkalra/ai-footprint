@@ -38,7 +38,8 @@ Both use the same [open methodology](METHODOLOGY.md); tests keep their figures i
 </table>
 
 ## What a number means
-- **A typical AI chat reply uses about 0.3 Wh**, roughly what a laptop uses in a few seconds.
+- **A typical AI chat reply uses about 0.3 Wh**, roughly what a laptop uses in a few seconds. Google measured 0.24 Wh and OpenAI 0.33 Wh for their median query.
+- **Typical is not average.** OpenAI's average query uses 2.9 Wh, nine times its median.
 - **It adds up fast.** Long chats, thinking models, generated images and agentic coding can each cost 10–1000× more.
 - **Estimates have wide error bars**, so we always show a likely range (0.4× to 3×).
 
