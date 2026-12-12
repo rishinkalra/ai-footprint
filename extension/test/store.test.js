@@ -169,3 +169,42 @@ test('settings merge keeps defaults for missing keys', () => {
   assert.equal(s.sync.enabled, false);
   assert.equal(s.showBadge, true);
 });
+
+test('more of the same reply adds output only: no new reply, no context re-read', () => {
+  const state = store.newState('t');
+  const settings = store.mergeSettings({ carbonBasis: 'datacentre' });
+  const t0 = Date.UTC(2026, 0, 5, 12);
+  const first = store.recordTurn(state, { site: 'chatgpt', model: 'gpt-5', contextTokens: 30000, promptTokens: 20, outputTokens: 200, threadKey: 'chatgpt:/c/1' }, settings, t0);
+  const more = store.recordTurn(state, { site: 'chatgpt', model: 'gpt-5', contextTokens: 0, promptTokens: 0, outputTokens: 300, continues: true, threadKey: 'chatgpt:/c/1' }, settings, t0 + 8000);
+  const rec = Object.values(state.days)[0].chatgpt['gpt-5'];
+  assert.equal(rec.turns, 1, 'still one reply');
+  assert.equal(rec.inputTokens, 30000, 'context charged once');
+  assert.equal(rec.outputTokens, 500);
+  // 30,000 in at 0.05 + 500 out at 0.5 per 1,000 tokens
+  assert.ok(Math.abs(rec.wh - (1.5 + 0.25)) < 1e-9);
+  assert.ok(Math.abs(more.replyWh - rec.wh) < 1e-9, 'the badge shows the whole reply');
+  assert.ok(more.replyWh > first.replyWh);
+  assert.equal(more.tip, null, 'no tip for a continuation');
+  assert.ok(Math.abs(rec.longThreadWh - rec.wh) < 1e-9, 'all of it belongs to the long chat');
+  // The next reply in the chat finds everything so far in the cache.
+  const next = store.recordTurn(state, { site: 'chatgpt', model: 'gpt-5', contextTokens: 30600, promptTokens: 20, outputTokens: 100, threadKey: 'chatgpt:/c/1' }, settings, t0 + 60000);
+  assert.equal(Object.values(state.days)[0].chatgpt['gpt-5'].cachedTokens, 30500);
+  assert.ok(next.replyWh < first.replyWh);
+});
+
+test('water uses each app\'s own figure, and past days follow it', () => {
+  const state = store.newState('t');
+  const settings = store.mergeSettings({});
+  const now = Date.UTC(2026, 0, 5, 12);
+  const turn = { model: 'gpt-5', contextTokens: 1000, promptTokens: 20, outputTokens: 500 };
+  const a = store.recordTurn(state, Object.assign({ site: 'chatgpt', threadKey: 'a' }, turn), settings, now);
+  const b = store.recordTurn(state, Object.assign({ site: 'gemini', threadKey: 'b' }, turn), settings, now);
+  assert.ok(Math.abs(a.replyWaterMl - a.replyWh * 0.35) < 1e-12);
+  assert.ok(Math.abs(b.replyWaterMl - b.replyWh * 1.1) < 1e-12, 'Gemini runs in Google data centres');
+  // A day stored with the old single figure is restated when read.
+  Object.values(state.days)[0].chatgpt['gpt-5'].waterMl = 999;
+  const sum = store.summary(state, settings, 'today', now);
+  assert.ok(Math.abs(sum.totals.waterMl - (a.replyWh * 0.35 + b.replyWh * 1.1)) < 1e-9);
+  assert.ok(Math.abs(sum.bySite.gemini.waterMl - b.replyWh * 1.1) < 1e-9);
+  assert.ok(Math.abs(sum.today.waterMl - sum.totals.waterMl) < 1e-9);
+});

@@ -73,10 +73,21 @@ const reply = Array.from({ length: 60 }, (_, i) => 'word' + i).join(' ');
     });
 
     const state = () => worker.evaluate(() => chrome.storage.local.get('state').then(d => d.state));
+    // Wait until a reply has been recorded for this site and model.
+    const recorded = async (site, model) => {
+      for (let i = 0; i < 60; i++) {
+        const s = await state();
+        const day = s && Object.values(s.days || {})[0];
+        if (day && day[site] && day[site][model]) return s;
+        await new Promise(r => setTimeout(r, 250));
+      }
+      throw new Error('no reply recorded for ' + site + ' / ' + model);
+    };
 
     // 1) Old chat only: history must not be counted.
     const p1 = await context.newPage();
     await p1.goto('https://chatgpt.com/c/old');
+    await p1.waitForSelector('ai-footprint-badge', { timeout: 5000 });   // the badge is there before any reply
     await p1.waitForTimeout(6000);
     const s1 = await state();
     assert.ok(!s1 || !Object.keys(s1.days || {}).length, 'opening an old chat records nothing');
@@ -84,8 +95,8 @@ const reply = Array.from({ length: 60 }, (_, i) => 'word' + i).join(' ');
     // 2) Live reply on ChatGPT with a long history and a thinking model.
     const p2 = await context.newPage();
     await p2.goto('https://chatgpt.com/c/live');
-    await p2.waitForSelector('ai-footprint-badge', { timeout: 15000 });
-    const s2 = await state();
+    // Nobody pressed Send here: a reply seen being written at length still counts.
+    const s2 = await recorded('chatgpt', 'gpt-5-thinking');
     const day = Object.values(s2.days)[0];
     const rec = day.chatgpt['gpt-5-thinking'];
     assert.equal(rec.turns, 1, 'one reply recorded');
@@ -99,8 +110,7 @@ const reply = Array.from({ length: 60 }, (_, i) => 'word' + i).join(' ');
     // 3) Claude, model from the default.
     const p3 = await context.newPage();
     await p3.goto('https://claude.ai/chat/1');
-    await p3.waitForSelector('ai-footprint-badge', { timeout: 15000 });
-    const s3 = await state();
+    const s3 = await recorded('claude', 'claude-sonnet');
     assert.equal(Object.values(s3.days)[0].claude['claude-sonnet'].turns, 1);
 
     // 4) Popup renders the totals.

@@ -25,4 +25,6 @@ cp "$src"/{i18n,format,regions-data,regions,compare}.js "$out/assets/js/footprin
 cp "$src/locales/en.js" "$out/assets/js/footprint/locales/"
 
 touch "$out/.nojekyll"
+# The address GitHub Pages serves the site at (needs a DNS record: see publish.sh).
+echo "ai-footprint.rishinkalra.com" > "$out/CNAME"
 echo "Built $out"

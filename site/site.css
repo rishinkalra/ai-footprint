@@ -185,6 +185,12 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .feature h3 { font-size: 20px; margin-bottom: 8px; }
 .feature h3::before { content: ""; display: block; width: 28px; height: 3px; border-radius: 2px; background: var(--moss); margin-bottom: 14px; }
 .feature p { color: var(--ink-2); font-size: 16px; }
+
+/* Questions */
+.faq { display: grid; gap: 28px; }
+@media (min-width: 720px) { .faq { grid-template-columns: repeat(2, 1fr); gap: 36px 56px; } }
+.faq h3 { font-size: 20px; margin-bottom: 8px; }
+.faq p { color: var(--ink-2); font-size: 16px; }
 .gallery { display: grid; gap: 20px; margin-top: 48px; }
 @media (min-width: 720px) { .gallery { grid-template-columns: 1fr 1fr; } }
 .gallery figure { margin: 0; }

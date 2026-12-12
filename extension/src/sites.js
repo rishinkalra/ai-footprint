@@ -8,6 +8,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // Each site:
+  //   assistant / user   selectors for replies and prompts, most specific first
+  //   modelOf(el)        the model named on the reply itself
+  //   picker / fromPicker the model shown in the site's model menu, when replies don't say
+  //   busy               how the site shows it is still writing (a pause is not the end)
+  //   images             false when the site can't generate images; imageHosts are
+  //                      where its generated images are served from
   var SITES = [
     {
       id: 'chatgpt', name: 'ChatGPT', provider: 'openai',
@@ -19,6 +26,13 @@
         var tagged = el.closest('[data-message-model-slug]') || el.querySelector('[data-message-model-slug]');
         return (tagged || el).getAttribute('data-message-model-slug');
       },
+      picker: ['[data-testid="model-switcher-dropdown-button"]'],
+      fromPicker: function (text) {
+        var m = /chatgpt\s+(.+)/i.exec(text);
+        return m ? 'gpt-' + slug(m[1]) : null;
+      },
+      busy: { page: '[data-testid="stop-button"]' },
+      imageHosts: [/(^|\.)oaiusercontent\.com$/],
       defaultModel: 'gpt-5'
     },
     {
@@ -26,6 +40,12 @@
       hosts: ['claude.ai'],
       assistant: ['[data-is-streaming]', '.font-claude-response', '.font-claude-message'],
       user: ['[data-testid="user-message"]'],
+      picker: ['[data-testid="model-selector-dropdown"]'],
+      fromPicker: function (text) {
+        return /opus|sonnet|haiku|fable|mythos/i.test(text) ? 'claude-' + slug(text) : null;
+      },
+      busy: { reply: '[data-is-streaming="true"]' },
+      images: false,
       defaultModel: 'claude-sonnet'
     },
     {
@@ -33,6 +53,17 @@
       hosts: ['gemini.google.com'],
       assistant: ['model-response', '.model-response-text'],
       user: ['user-query', '.query-text'],
+      picker: ['[data-test-id="bard-mode-menu-button"]', 'bard-mode-switcher button'],
+      // Gemini's menu says "Fast", "Thinking" or "Pro" (earlier: "2.5 Flash", "2.5 Pro").
+      fromPicker: function (text) {
+        var t = slug(text);
+        if (/deep-?research/.test(t)) return 'gemini-deep-research';
+        if (/thinking/.test(t)) return 'gemini-flash-thinking';
+        if (/fast|flash/.test(t)) return 'gemini-' + t.replace('fast', 'flash');
+        if (/pro|ultra/.test(t)) return 'gemini-' + t;
+        return null;
+      },
+      imageHosts: [/(^|\.)googleusercontent\.com$/],
       defaultModel: 'gemini-flash'
     },
     {
@@ -40,6 +71,7 @@
       hosts: ['www.perplexity.ai', 'perplexity.ai'],
       assistant: ['[id^="markdown-content"]', '.prose'],
       user: ['[class*="group/query"]', 'h1.group\\/query'],
+      imageHosts: [/user-gen-media-assets/],
       defaultModel: 'sonar'
     },
     {
@@ -54,6 +86,7 @@
       hosts: ['chat.deepseek.com'],
       assistant: ['.ds-markdown'],
       user: ['.ds-message--user'],
+      images: false,
       defaultModel: 'deepseek-chat'
     },
     {
@@ -68,9 +101,49 @@
       hosts: ['grok.com'],
       assistant: ['[class*="message-bubble"]:not([class*="user"])'],
       user: ['[class*="message-bubble"][class*="user"]'],
+      imageHosts: [/(^|\.)grok\.com$/, /(^|\.)x\.ai$/],
       defaultModel: 'grok'
     }
   ];
+
+  // "Opus 4.5" -> "opus-4.5"
+  function slug(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  }
+
+  // The model for a reply: named on the reply, else read from the site's model
+  // menu. null when the page doesn't say (the caller falls back to settings).
+  function modelFor(site, el, doc) {
+    var m = site.modelOf && el ? site.modelOf(el) : null;
+    if (m) return m;
+    if (!site.picker || !site.fromPicker || !doc) return null;
+    for (var i = 0; i < site.picker.length; i++) {
+      var node = null;
+      try { node = doc.querySelector(site.picker[i]); } catch (e) { node = null; }
+      var text = node && String(node.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text && text.length <= 40) {
+        var id = site.fromPicker(text);
+        if (id) return id;
+      }
+    }
+    return null;
+  }
+
+  // Did the AI make this image? Pictures it found on the web sit inside links to
+  // other sites or are served from other hosts, and are not counted.
+  //   src       the image address
+  //   linkHost  host of the link around the image, or null
+  //   pageHost  the chat site's host
+  function isGeneratedImage(site, src, linkHost, pageHost, alt) {
+    if (site.images === false) return false;
+    if (linkHost && linkHost !== pageHost) return false;
+    if (/^(blob|data):/i.test(src)) return true;
+    var host;
+    try { host = new URL(src).hostname.toLowerCase(); } catch (e) { return false; }
+    if (host === pageHost) return true;
+    if ((site.imageHosts || []).some(function (re) { return re.test(host) || re.test(src); })) return true;
+    return /generated/i.test(String(alt || ''));
+  }
 
   function siteForHost(host) {
     var h = String(host || '').toLowerCase();
@@ -92,5 +165,5 @@
     return allHosts().map(function (h) { return 'https://' + h + '/*'; });
   }
 
-  return { SITES: SITES, siteForHost: siteForHost, allHosts: allHosts, origins: origins };
+  return { SITES: SITES, siteForHost: siteForHost, allHosts: allHosts, origins: origins, modelFor: modelFor, isGeneratedImage: isGeneratedImage, slug: slug };
 });

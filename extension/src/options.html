@@ -106,7 +106,7 @@
       </section>
 
       <section class="card sec method" id="method" lang="en">
-        <div class="sec-head"><h2 data-i18n="o_method_h">How we estimate</h2><p class="muted small" data-i18n="o_method_lang"></p><p>AI companies don't publish per-message energy, so these are careful estimates. We show a likely range of 0.4× to 3× around each figure.</p></div>
+        <div class="sec-head"><h2 data-i18n="o_method_h">How we estimate</h2><p class="muted small" data-i18n="o_method_lang"></p><p>AI companies publish only fleet-wide averages, not figures per model, so these are careful estimates. We show a likely range of 0.4× to 3× around each figure.</p></div>
         <ol class="steps">
           <li><b>Tokens.</b> In English about 4 characters make one token. Each reply is charged for the conversation before it, because chat apps re-read it every time.</li>
           <li><b>Energy per token</b> depends on model size, in Wh per 1,000 tokens read and written:
@@ -121,11 +121,11 @@
                 </tbody>
               </table>
             </div>
-            A typical medium-model reply comes to about 0.3 Wh, in line with what Google (0.24 Wh per Gemini prompt) and OpenAI (0.34 Wh per ChatGPT query) published in 2025.</li>
+            A typical medium-model reply comes to about 0.3 Wh, in line with the median figures Google (0.24 Wh per Gemini prompt, 2025) and OpenAI (0.33 Wh per ChatGPT query, 2026) have published.</li>
           <li><b>Thinking models</b> write hidden reasoning first, so their output counts 4×. <b>Generated images</b> add about 2.9 Wh each.</li>
           <li><b>Prompt cache.</b> When you reply in a chat within 5 minutes, the provider still has the conversation cached, and re-reading it takes about a tenth of the compute.</li>
           <li><b>Other languages.</b> Hindi, Arabic, Russian, Chinese and other scripts use more tokens per character than English, and we count them that way.</li>
-          <li><b>Carbon</b> is energy × the grid intensity you choose above. <b>Water</b> is energy × 1.1 L/kWh of data-centre cooling.</li>
+          <li><b>Carbon</b> is energy × the grid intensity you choose above. <b>Water</b> is energy × 0.35 L/kWh of data-centre cooling (1.1 for Gemini, from Google's own figure).</li>
         </ol>
         <p class="muted small">Not included: training the models, building the hardware, and your own device. Sources and code are public; corrections are welcome.</p>
       </section>

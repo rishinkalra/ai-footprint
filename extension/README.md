@@ -5,7 +5,7 @@
 
 # Browser extension
 
-See the estimated **energy, carbon, water and cost** behind every AI chat reply, wherever you use AI in a browser, and pick up lighter habits along the way.
+An AI energy and water usage tracker for your browser. See the estimated **energy, carbon, water and cost** behind every reply on ChatGPT, Claude, Gemini and more, and pick up lighter habits along the way.
 
 It is built for anyone, anywhere. It is private by design: no account, no server, and nothing leaves the browser unless you turn on sync.
 
@@ -26,7 +26,7 @@ It is built for anyone, anywhere. It is private by design: no account, no server
 4. The background worker turns tokens into energy by model size. These are the same figures the dashboard uses, and a test keeps them in sync. Thinking models count their output 4× for hidden reasoning, and each generated image adds 2.9 Wh. Carbon follows the grid you choose (default: the US grid, where most AI runs), and water is calculated from energy.
 5. Results are put in local perspective: a share of the electricity one person in your country uses, plus miles or kilometres and your locale's number format.
 
-The full method and its sources are on the settings page and in [METHODOLOGY.md](../METHODOLOGY.md). A typical reply is about 0.3 Wh. The likely range is 0.4× to 3× that, because providers don't publish per-message figures.
+The full method and its sources are on the settings page and in [METHODOLOGY.md](../METHODOLOGY.md). A typical reply is about 0.3 Wh, in line with the median figures Google (0.24 Wh) and OpenAI (0.33 Wh) have published. The likely range is 0.4× to 3×, because no provider publishes figures per model.
 
 ## Making people more responsible, without nagging
 

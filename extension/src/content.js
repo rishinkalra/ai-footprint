@@ -12,14 +12,22 @@
   var site = self.FootprintSites && self.FootprintSites.siteForHost(location.hostname);
   if (!site) return;
 
-  var IDLE_MS = 2500;        // a reply is done when it stops changing for this long
-  var SETTLE_MS = 2000;      // ignore changes right after load / navigation
+  var IDLE_MS = 2500;            // a reply is done when it stops changing for this long
+  var BUSY_MAX_MS = 3 * 60000;   // ...or, while the site says it is still writing, for this long
+  var SEND_NAV_MS = 10000;       // an address change this soon after sending is a new chat getting its address
+  var STREAM_STEPS = 6;          // growth seen this many times in a row is a reply being written
+  var MIN_GROWTH = 20;           // characters; smaller changes are labels and buttons, not a reply
   var MIN_IMAGE_PX = 256;
 
   var settings = { showBadge: true, badgeMin: false, sites: {}, models: {} };
-  var tracked = new WeakMap();
-  var settleUntil = Date.now() + SETTLE_MS;
-  var lastUrl = location.href;
+  var tracked = new WeakMap();   // reply element -> its record
+  var lastRec = null;            // the reply being written or most recently counted
+  var seen = {};                 // fingerprints of replies already on the page (memory only)
+  var armed = false;             // the person did something in this chat that can start a reply
+  var pendingSend = false;       // ...and it was sending a prompt, not yet answered
+  var sentAt = 0;
+  var clickedAt = 0;
+  var lastUrl = location.pathname + location.search;
   var scanQueued = false;
 
   // ---- DOM helpers --------------------------------------------------------
@@ -42,24 +50,42 @@
   function textOf(el) {
     return (el.textContent || '').replace(/\s+/g, ' ').trim();
   }
-  function textLen(el) {
-    return textOf(el).length;
-  }
   // Script-aware token estimate (Hindi, Arabic or Chinese use more tokens per
   // character than English). The text itself is never stored or sent.
-  function tokensOf(el) {
-    return self.FootprintTokens ? self.FootprintTokens.estimate(textOf(el)) : Math.round(textLen(el) / 4);
+  function tokensIn(text) {
+    return self.FootprintTokens ? self.FootprintTokens.estimate(text) : Math.round(text.length / 4);
   }
 
-  function largeImages(el) {
+  function hash(text) {
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    return h;
+  }
+  function print(text) { return text.length + ':' + hash(text); }
+  // The opening of a reply, to recognise it when the site redraws it in a new element.
+  function headOf(text) { var n = Math.min(48, text.length); return { n: n, h: hash(text.slice(0, n)) }; }
+  function sameStart(text, head) {
+    return !!head && head.n >= 8 && text.length >= head.n && hash(text.slice(0, head.n)) === head.h;
+  }
+
+  // Images the AI made, not pictures it found on the web: those sit inside links to
+  // other sites or come from other hosts.
+  function generatedImages(el) {
     var out = [];
+    if (site.images === false) return out;
     var imgs = el.querySelectorAll('img');
     for (var i = 0; i < imgs.length; i++) {
       var img = imgs[i];
       var w = img.naturalWidth || Number(img.getAttribute('width')) || 0;
-      if (w >= MIN_IMAGE_PX && img.src) out.push(img.src);
+      if (w < MIN_IMAGE_PX || !img.src) continue;
+      if (self.FootprintSites.isGeneratedImage(site, img.src, linkHost(img), location.hostname, img.getAttribute('alt'))) out.push(img.src);
     }
     return out;
+  }
+  function linkHost(node) {
+    var a = node.closest && node.closest('a[href]');
+    if (!a) return null;
+    try { return new URL(a.href, location.href).hostname; } catch (e) { return null; }
   }
 
   function precedes(a, b) {
@@ -73,9 +99,9 @@
     var contextTokens = 0;
     var promptTokens = 0;
     users.concat(assistants).forEach(function (m) {
-      if (m !== el && precedes(m, el)) contextTokens += tokensOf(m);
+      if (m !== el && precedes(m, el)) contextTokens += tokensIn(textOf(m));
     });
-    users.forEach(function (u) { if (precedes(u, el)) promptTokens = tokensOf(u); });
+    users.forEach(function (u) { if (precedes(u, el)) promptTokens = tokensIn(textOf(u)); });
     return { contextTokens: contextTokens, promptTokens: promptTokens };
   }
 
@@ -83,73 +109,226 @@
     return site.id + ':' + location.pathname;
   }
 
+  // The model that wrote a reply: from the reply itself, else the site's model
+  // picker, else the person's usual model (settings), else the site's default.
+  function modelFor(el) {
+    var m = null;
+    try { m = self.FootprintSites.modelFor(site, el, document); } catch (e) { m = null; }
+    return m || settings.models[site.id] || site.defaultModel;
+  }
+
+  // Is the site still writing this reply (a pause to think, search or run a tool)?
+  function busy(el) {
+    var b = site.busy;
+    if (!b) return false;
+    try {
+      if (b.reply && (el.matches(b.reply) || el.closest(b.reply) || el.querySelector(b.reply))) return true;
+      if (b.page && document.querySelector(b.page)) return true;
+    } catch (e) { /* a selector the browser doesn't know */ }
+    return false;
+  }
+
+  // ---- what the person did ---------------------------------------------------
+  // A reply only counts after the person did something that can start one. Pages
+  // that load old chats slowly, redraw them, or fill them in bit by bit look just
+  // like a reply being written, so text changing is not enough on its own.
+  var NAV_AREA = 'nav, aside, [role="navigation"], [role="search"]';
+  function target(e) {
+    var n = e.composedPath ? e.composedPath()[0] : e.target;
+    if (n && n.nodeType !== 1) n = n.parentElement;
+    return n && n.closest ? n : null;
+  }
+  var BOX = 'textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
+  // The prompt boxes next to a button (sites keep a hidden spare one), if any.
+  function boxesNear(btn) {
+    var form = btn.closest('form');
+    var found = form ? form.querySelectorAll(BOX) : [];
+    for (var n = btn.parentElement, i = 0; !found.length && n && i < 5; n = n.parentElement, i++) found = n.querySelectorAll(BOX);
+    return Array.prototype.slice.call(found);
+  }
+  function typed(boxes) {
+    var n = 0;
+    boxes.forEach(function (b) { if (b.isConnected) n += String(b.value != null ? b.value : b.textContent || '').trim().length; });
+    return n;
+  }
+  // sent: a prompt went off (the answer may arrive whole). Otherwise the person only
+  // did something that can start a reply, such as Retry, and it must be seen growing.
+  function acted(sent, at) {
+    armed = true;
+    if (sent) { pendingSend = true; sentAt = at || Date.now(); }
+  }
+  function disarm() {
+    armed = false;
+    pendingSend = false;
+    seen = {};
+    if (!(lastRec && lastRec.live)) lastRec = null;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    var n = target(e);
+    if (!n || !(n.tagName === 'TEXTAREA' || n.isContentEditable) || n.closest(NAV_AREA)) return;
+    acted(typed([n.closest('[contenteditable]') || n]) > 0);
+  }, true);
+  window.addEventListener('click', function (e) {
+    if (!e.isTrusted) return;
+    var n = target(e);
+    var b = n && n.closest('button, [role="button"], [role="menuitem"], [role="option"], input[type="submit"]');
+    if (!b || b.closest(NAV_AREA + ', a[href]')) return;
+    acted(false);
+    // A Send button empties the prompt box; the other buttons around it don't.
+    var boxes = boxesNear(b);
+    var before = typed(boxes);
+    if (!before) return;
+    var at = clickedAt = Date.now();
+    setTimeout(function () { if (typed(boxes) < before / 2) acted(true, at); }, 600);
+  }, true);
+
+  // Opening another chat: what loads next is history, however slowly it arrives.
+  // A new chat getting its address just after a prompt was sent is not that.
+  function navigated() {
+    var now = Date.now();
+    if (now - sentAt <= SEND_NAV_MS) return;
+    if (now - clickedAt <= 1000) {   // a click we can't judge yet: decide once we can
+      setTimeout(function () { if (Date.now() - sentAt > SEND_NAV_MS + 1000) disarm(); }, 1000);
+      return;
+    }
+    disarm();
+  }
+
   // ---- tracking -------------------------------------------------------------
+  function goLive(t) {
+    t.live = true;
+    t.eligible = t.eligible || armed;
+    t.changedAt = Date.now();
+    clearTimeout(t.timer);
+    t.timer = setTimeout(function () { finalize(t); }, IDLE_MS);
+    lastRec = t;
+  }
+
   function scan() {
     scanQueued = false;
     if (settings.sites[site.id] === false) return;
-    if (location.href !== lastUrl) {
-      lastUrl = location.href;
-      settleUntil = Date.now() + SETTLE_MS;
-    }
-    var settling = Date.now() < settleUntil;
+    var url = location.pathname + location.search;
+    if (url !== lastUrl) { lastUrl = url; navigated(); }
+
     var replies = outermost(queryFirst(site.assistant));
-    replies.forEach(function (el, i) {
-      var len = textLen(el);
-      var imgs = largeImages(el);
+    var last = replies[replies.length - 1];
+    // A reply the site redrew in a new element carries on where the old one stopped.
+    if (last && !tracked.has(last) && lastRec && !lastRec.el.isConnected && sameStart(textOf(last), lastRec.head)) {
+      lastRec.el = last;
+      tracked.set(last, lastRec);
+    }
+    var fresh = replies.filter(function (el) { return !tracked.has(el); }).length;
+
+    replies.forEach(function (el) {
+      var text = textOf(el);
+      var len = text.length;
+      var imgs = generatedImages(el);
       var t = tracked.get(el);
       if (!t) {
-        t = { start: len, last: len, imgs: imgs, seenImgs: imgs.slice(), counted: settling ? len : 0, live: false, timer: null };
+        t = { el: el, last: len, base: len, counted: len, steps: 0, imgs: imgs.length, seenImgs: imgs,
+          head: headOf(text), eligible: false, isNew: false, needGrowth: false, live: false, reported: false, regen: false, timer: null, changedAt: 0 };
         tracked.set(el, t);
-        // A complete reply that appears at the end of the chat after the page has
-        // settled is a new answer (sites that don't stream). Older messages loaded
-        // by scrolling up appear before existing ones and are ignored.
-        if (!settling && i === replies.length - 1 && replies.length > 0) {
-          t.start = 0;
+        // One new reply at the end of the chat, after the person acted, is an answer.
+        // Several at once, or one we have seen before, is history being (re)drawn.
+        if (armed && fresh === 1 && el === last && !(len && seen[print(text)])) {
+          t.base = 0;
           t.counted = 0;
           t.seenImgs = [];
-          t.live = true;
-          t.timer = setTimeout(function () { finalize(el, t); }, IDLE_MS);
+          t.isNew = true;
+          // After a prompt was sent the answer may arrive whole. After anything
+          // else (retry, a suggestion) it has to be seen growing.
+          t.needGrowth = !pendingSend;
+          goLive(t);
+        } else {
+          // Nobody acted, but a single new reply at the end may still turn out to
+          // be written live (see STREAM_STEPS); then all of it counts.
+          t.candidate = fresh === 1 && el === last && !(len && seen[print(text)]);
+          if (len) seen[print(text)] = true;
         }
         return;
       }
-      if (len === t.last && imgs.length === t.imgs.length) return;
-      // While settling, re-renders of existing messages are absorbed. A reply that
-      // was already being written keeps counting (ChatGPT changes the URL mid-reply).
-      if (settling && !t.live) { t.last = len; t.imgs = imgs; t.seenImgs = imgs.slice(); t.counted = len; return; }
-      // Regenerated in place: text shrank a lot, start over.
-      if (len < t.last * 0.5) { t.start = len; t.counted = 0; }
-      if (len > t.last || imgs.length > t.imgs.length) t.live = true;
+      if (len === t.last && imgs.length === t.imgs) return;
+      if (len < t.last * 0.5) {
+        // Cleared, and perhaps being written again (regenerated in place). Whether it
+        // really was rewritten, or only folded away, shows in what follows.
+        t.regen = true; t.steps = 0; t.eligible = armed; t.head = headOf(text);
+      } else if (len > t.last) {
+        t.steps++;
+      }
+      if (t.head.n < 48 && len > t.head.n) t.head = headOf(text);
       t.last = len;
-      t.imgs = imgs;
-      clearTimeout(t.timer);
-      t.timer = setTimeout(function () { finalize(el, t); }, IDLE_MS);
+      t.imgs = imgs.length;
+      goLive(t);
     });
   }
 
-  function finalize(el, t) {
-    if (!t.live || !el.isConnected) return;
-    var grownBy = t.last - t.start;
-    var newImgs = t.imgs.filter(function (src) { return t.seenImgs.indexOf(src) === -1; });
-    // Real generation grows from (almost) nothing; re-renders of history don't.
-    var streamed = grownBy >= Math.max(20, t.last * 0.5) || t.counted > 0;
-    var outputChars = t.last - t.counted;
-    if ((!streamed || outputChars <= 0) && !newImgs.length) return;
-    var ctx = contextFor(el);
-    var fullText = textOf(el);
-    var newText = fullText.slice(Math.min(t.counted, fullText.length));
-    var outputTokens = self.FootprintTokens ? self.FootprintTokens.estimate(newText) : Math.round(newText.length / 4);
-    t.counted = t.last;
-    t.seenImgs = t.seenImgs.concat(newImgs);
+  function finalize(t) {
+    var el = t.el;
+    t.timer = null;
+    // Redrawn elsewhere: the record waits for the new element to pick it up.
+    if (!el.isConnected) return;
+    if (busy(el) && Date.now() - t.changedAt < BUSY_MAX_MS) {
+      t.timer = setTimeout(function () { finalize(t); }, IDLE_MS);
+      return;
+    }
+    var text = textOf(el);
+    var len = text.length;
+    var imgs = generatedImages(el);
+    var newImgs = imgs.filter(function (src) { return t.seenImgs.indexOf(src) === -1; });
+    var grown = len - t.counted;
+    var steps = t.steps;
+    var id = print(text);
+    var regen = t.regen && steps > 0;            // cleared and written again
+    // An older reply showing text we have already seen (folded away, then opened again).
+    var known = !!seen[id] && !newImgs.length && !t.isNew && !regen;
+    t.last = len;
     t.live = false;
-    var model = (site.modelOf && site.modelOf(el)) || settings.models[site.id] || site.defaultModel;
+    t.steps = 0;
+    seen[id] = true;
+
+    function absorb() { t.counted = len; t.base = len; t.seenImgs = imgs; t.regen = false; t.needGrowth = false; t.candidate = false; }
+
+    // Counts only if the person started it, or it was plainly written live.
+    var started = (t.eligible || steps >= STREAM_STEPS) && !(t.needGrowth && steps === 0);
+    if (!started || known || (t.regen && !regen)) { absorb(); return; }
+    var wholeNew = regen || (t.candidate && !t.eligible && !t.reported);
+    if (wholeNew) { t.base = 0; t.counted = 0; grown = len; }
+
+    var generation = !t.reported || regen;   // a whole new reply, not more of the same one
+    var wrote = (t.isNew || wholeNew) ? len > 0 : len - t.base >= Math.max(MIN_GROWTH, len * 0.5);
+    var continues = false;
+    if (generation && !wrote) {
+      // No new text to speak of. A picture added to an earlier reply still counts.
+      if (!(t.reported && newImgs.length)) { absorb(); return; }
+      continues = true;
+      grown = 0;
+    } else if (!generation) {
+      // More of a reply already counted (it paused to think or to use a tool).
+      if (grown < MIN_GROWTH && !newImgs.length) { absorb(); return; }
+      continues = true;
+    }
+    if (grown <= 0 && !newImgs.length) { absorb(); return; }
+
+    var newText = grown > 0 ? text.slice(Math.min(t.counted, len)) : '';
+    var ctx = continues ? { contextTokens: 0, promptTokens: 0 } : contextFor(el);
+    t.counted = len;
+    t.seenImgs = imgs;
+    t.reported = true;
+    t.regen = false;
+    t.isNew = false;
+    t.needGrowth = false;
+    t.candidate = false;
+    if (!continues) pendingSend = false;
     send({
       type: 'turn',
       site: site.id,
-      model: model,
+      model: modelFor(el),
       promptTokens: ctx.promptTokens,
       contextTokens: ctx.contextTokens,   // includes the prompt
-      outputTokens: outputTokens,
+      outputTokens: tokensIn(newText),
       images: newImgs.length,
+      continues: continues,               // more of the previous reply: no new context, not a new reply
       threadKey: threadKey()
     });
   }
@@ -262,6 +441,12 @@
       host = document.createElement('ai-footprint-badge');
       host.style.cssText = 'position:fixed;right:16px;bottom:96px;z-index:2147483646;';
       root = host.attachShadow({ mode: 'closed' });
+      // Some sites forbid inline <style>; a constructed sheet is not affected by that.
+      try {
+        var sheet = new CSSStyleSheet();
+        sheet.replaceSync(CSS);
+        root.adoptedStyleSheets = [sheet];
+      } catch (e) { /* older browsers: the <style> below does the job */ }
       FootprintDOM.set(root, '<style>' + CSS + '</style>' +
         '<div class="wrap">' +
           '<div class="card tip" role="status" aria-live="polite" hidden>' +
@@ -335,10 +520,11 @@
         if (ui.lang) wrap.setAttribute('lang', ui.lang);
         var goal = ui.goalShare != null;
         pill.classList.toggle('over', goal && res.todayWh > res.goalWh);
-        // Lead with the everyday comparison; the number is secondary.
+        // Lead with the everyday comparison; the number is secondary. Before the
+        // first reply on a page (res.idle) the badge shows today's total only.
         FootprintDOM.set(mainBtn, '<span class="mark">' + mark(16) + '</span>' +
-          '<span class="reply"><b>' + esc(ui.headline || wh(res.replyWh)) + '</b> <span>' + esc(ui.replyWh || '') + '</span></span>' +
-          '<span class="sep" aria-hidden="true"></span>' +
+          (res.idle ? '' : '<span class="reply"><b>' + esc(ui.headline || wh(res.replyWh)) + '</b> <span>' + esc(ui.replyWh || '') + '</span></span>' +
+          '<span class="sep" aria-hidden="true"></span>') +
           (goal ? '<span class="meter" aria-hidden="true"><i style="width:' + (ui.goalShare * 100) + '%"></i></span>' : '') +
           '<span class="today">' + esc(ui.goalText || '') + '</span>');
         mainBtn.setAttribute('aria-label', ui.aria || '');
@@ -371,6 +557,8 @@
     settings.badgeMin = !!(s.badgeMin && s.badgeMin[site.id]);
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     scan();
+    // Show the badge straight away, so it is clear the site is being measured.
+    if (settings.showBadge !== false && settings.sites[site.id] !== false) send({ type: 'status', site: site.id });
   });
   chrome.storage.onChanged.addListener(function (changes) {
     if (!changes.settings) return;

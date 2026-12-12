@@ -30,10 +30,21 @@ function withState(fn) {
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (!msg || typeof msg !== 'object') return false;
 
+  // The badge asks for today's total when a site opens, so it is there before the first reply.
+  if (msg.type === 'status') {
+    if (!siteOf(msg, sender)) { sendResponse(null); return false; }
+    ext.storage.local.get(['state', 'settings']).then(function (data) {
+      var settings = FootprintStore.mergeSettings(data.settings);
+      var region = settings.region || FootprintRegions.detect(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      var sum = FootprintStore.summary(data.state || FootprintStore.newState(''), settings, 'today', Date.now(), { region: region });
+      return { idle: true, todayWh: sum.today.wh, goalWh: settings.dailyGoalWh, ui: idleText(sum.today, settings, region) };
+    }).then(sendResponse, function () { sendResponse(null); });
+    return true;
+  }
+
   if (msg.type === 'turn') {
-    var from = sender.url || (sender.tab && sender.tab.url);
-    var site = from ? FootprintSites.siteForHost(new URL(from).hostname) : null;
-    if (!site || site.id !== msg.site) { sendResponse(null); return false; }
+    var site = siteOf(msg, sender);
+    if (!site) { sendResponse(null); return false; }
     withState(function (state, settings) {
       var env = { region: FootprintRegions.detect(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone) };
       var res = FootprintStore.recordTurn(state, msg, settings, Date.now(), env);
@@ -81,6 +92,20 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   return false;
 });
 
+// The supported site a message came from, or null. Checked against the sender's
+// address; a browser that doesn't give one can only be running our own content
+// script, which runs on supported sites only.
+function siteOf(msg, sender) {
+  var from = sender && (sender.url || (sender.tab && sender.tab.url));
+  if (from) {
+    var site = null;
+    try { site = FootprintSites.siteForHost(new URL(from).hostname); } catch (e) { site = null; }
+    return site && site.id === msg.site ? site : null;
+  }
+  if (sender && sender.id && sender.id !== chrome.runtime.id) return null;
+  return FootprintSites.SITES.filter(function (s) { return s.id === msg.site; })[0] || null;
+}
+
 // Everything the in-page badge shows, in the user's language and with local comparisons.
 var TIP_TITLE = { 'long-thread': 'tip_title_long', 'reasoning-short': 'tip_title_reasoning', image: 'tip_title_image', goal: 'tip_title_goal' };
 function badgeText(res, settings, region) {
@@ -117,6 +142,36 @@ function badgeText(res, settings, region) {
     ],
     detailFoot: t('size_' + (res.tier || 'medium')) + (res.reasoning ? ', ' + t('detail_thinking') : '') + '. ' + t('detail_note'),
     tip: tip
+  };
+}
+
+// The badge before any reply on this page: today's total so far.
+function idleText(today, settings, region) {
+  var I = FootprintI18n, F = FootprintFormat, C = FootprintCompare;
+  I.setLocale(settings.language, navigator.languages);
+  var loc = I.locale();
+  var t = I.t;
+  var wh = function (v) { return F.join(F.energy(v, loc)); };
+  var goal = settings.dailyGoalWh > 0;
+  var todayText = goal ? t('badge_goal', { pct: F.percent(today.wh / settings.dailyGoalWh, loc) }) : t('badge_today', { wh: wh(today.wh) });
+  return {
+    lang: loc,
+    goalShare: goal ? Math.min(1, today.wh / settings.dailyGoalWh) : null,
+    goalText: todayText,
+    aria: t('badge_aria_idle', { today: todayText }),
+    minimise: t('badge_minimise'),
+    expand: t('badge_expand'),
+    dismiss: t('badge_dismiss'),
+    hideSite: t('tip_hide_site'),
+    ok: t('tip_ok'),
+    detailTitle: t('range_today'),
+    detailRows: [
+      [t('detail_energy'), wh(today.wh)],
+      [t('detail_carbon'), F.join(F.carbon(today.co2g, loc))],
+      [t('detail_water'), C.water(today.waterMl)]
+    ],
+    detailFoot: t('detail_idle'),
+    tip: null
   };
 }
 
