@@ -82,6 +82,7 @@ npx ai-footprint import ~/Downloads/conversations.json   # ChatGPT or Claude.ai 
 You don't need to be a developer: reporting a site that stopped working, or a better data source, helps just as much. See [CONTRIBUTING.md](CONTRIBUTING.md), our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security policy](SECURITY.md).
 
 ## License and credits
+- **Made by:** [Rishin Kalra](https://rishinkalra.com/), who also makes [a few other apps](https://rishinkalra.com/apps/).
 - **Code:** [Apache License 2.0](LICENSE).
 - **Name and logo:** not covered by the licence; see [TRADEMARKS.md](TRADEMARKS.md) and the [brand kit](brand/).
 - **Fonts:** Bricolage Grotesque and Figtree (SIL Open Font License).
