@@ -5,7 +5,7 @@
 
 # Browser extension
 
-See the estimated **energy, carbon, water and cost** behind every AI chat reply, wherever you use AI in a browser, and pick up lighter habits along the way.
+An AI energy and water usage tracker for your browser. See the estimated **energy, carbon, water and cost** behind every reply on ChatGPT, Claude, Gemini and more, and pick up lighter habits along the way.
 
 It is built for anyone, anywhere. It is private by design: no account, no server, and nothing leaves the browser unless you turn on sync.
 

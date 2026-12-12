@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "AI Footprint: energy, carbon & cost of your AI chats"
+    "message": "AI Footprint: AI energy & water usage tracker"
   },
   "extDescription": {
-    "message": "Estimated energy, CO₂, water and cost behind your ChatGPT, Claude, Gemini and Copilot replies. Private: stays in your browser."
+    "message": "See how much energy, water, CO₂ and money your ChatGPT, Claude, Gemini and Copilot replies use. Private: stays in your browser."
   }
 }

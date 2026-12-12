@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>The energy, carbon, water and cost behind every AI reply, put in local perspective.</b><br/>Private by design. Open source. Works wherever you use AI.</p>
+<p align="center"><b>An AI energy and water usage tracker: see the energy, carbon, water and cost behind every AI reply, put in local perspective.</b><br/>Private by design. Open source. Works wherever you use AI.</p>
 
 <p align="center">
   <a href="https://github.com/rishinkalra/ai-footprint/actions/workflows/ci.yml"><img src="https://github.com/rishinkalra/ai-footprint/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
@@ -15,7 +15,7 @@
 
 <p align="center"><img src="extension/store/listing/screenshot-1-badge.png" alt="The AI Footprint badge next to a chat reply, showing its energy and a breakdown" width="820" /></p>
 
-AI is becoming part of everyday work, but its footprint is invisible. AI Footprint makes it visible with honest, open estimates you can check yourself, and with small nudges toward lighter habits. Everything runs on your own device.
+How much energy and water does ChatGPT, Claude or Gemini use? AI is becoming part of everyday work, but its footprint is invisible. AI Footprint makes it visible for every reply, with honest, open estimates you can check yourself and small nudges toward lighter habits. Everything runs on your own device.
 
 ## Two parts, one method
 
@@ -38,7 +38,7 @@ Both use the same [open methodology](METHODOLOGY.md); tests keep their figures i
 </table>
 
 ## What a number means
-- **A typical AI chat reply uses about 0.3 Wh**, roughly what a laptop uses in a few seconds. Google measured 0.24 Wh and OpenAI 0.33 Wh for their median query.
+- **A typical AI chat reply uses about 0.3 Wh**, roughly what a 10-watt LED bulb uses in two minutes. Google measured 0.24 Wh and OpenAI 0.33 Wh for their median query.
 - **Typical is not average.** OpenAI's average query uses 2.9 Wh, nine times its median.
 - **It adds up fast.** Long chats, thinking models, generated images and agentic coding can each cost 10–1000× more.
 - **Estimates have wide error bars**, so we always show a likely range (0.4× to 3×).
