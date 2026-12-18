@@ -12,8 +12,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Publishing before the DNS record exists would take the website offline,
 # because GitHub would forward visitors to an address that doesn't resolve.
+# (dig's answer is read first: piping it into grep -q under pipefail could
+# report a failure even when the record exists.)
 domain="$(cat "$root/site/_site/CNAME")"
-if ! dig +short "$domain" CNAME | grep -qi '^rishinkalra\.github\.io\.$'; then
+records="$(dig +short "$domain" CNAME || true)"
+if ! grep -qi '^rishinkalra\.github\.io\.$' <<<"$records"; then
   echo "Not published: $domain has no CNAME record pointing to rishinkalra.github.io yet." >&2
   exit 1
 fi

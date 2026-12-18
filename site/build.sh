@@ -26,5 +26,23 @@ cp "$src/locales/en.js" "$out/assets/js/footprint/locales/"
 
 touch "$out/.nojekyll"
 # The address GitHub Pages serves the site at (needs a DNS record: see publish.sh).
-echo "ai-footprint.rishinkalra.com" > "$out/CNAME"
+domain="ai-footprint.rishinkalra.com"
+echo "$domain" > "$out/CNAME"
+
+# For search engines: allow everything and point to the sitemap. The sitemap's
+# date is the last commit that changed the website or the code it reuses.
+cat > "$out/robots.txt" <<ROBOTS
+User-agent: *
+Allow: /
+
+Sitemap: https://$domain/sitemap.xml
+ROBOTS
+lastmod="$(git -C "$root" log -1 --format=%cs -- site extension/src brand docs/images 2>/dev/null || true)"
+lastmod="${lastmod:-$(date +%F)}"
+cat > "$out/sitemap.xml" <<SITEMAP
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://$domain/</loc><lastmod>$lastmod</lastmod></url>
+</urlset>
+SITEMAP
 echo "Built $out"
