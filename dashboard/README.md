@@ -59,13 +59,4 @@ Copy `config.example.json` to `~/.ai-footprint/ai-footprint/config.json`. It is 
 - `AI_FOOTPRINT_TZ`: time zone used to count days.
 - `PORT`, `HOST`: server address (default `3100` and `127.0.0.1`).
 
-## Docker
-```bash
-docker build -t ai-footprint .
-docker run -p 3100:3100 -v ~/.ai-footprint:/data \
-  -v ~/.claude/projects:/host-home/.claude/projects:ro \
-  -v ~/.codex/sessions:/host-home/.codex/sessions:ro \
-  -e AI_FOOTPRINT_INGEST_KEY=change-me ai-footprint
-```
-
 The page and summary API have no login: keep the server on localhost or a private network. Writes need the ingest key.
