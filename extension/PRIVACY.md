@@ -1,6 +1,6 @@
 # Privacy policy: AI Footprint browser extension
 
-Last updated: 2026-10-31
+Last updated: 2026-12-26
 
 **Short version: what you type and what the AI says never leave your browser, and we don't store them.**
 
@@ -16,6 +16,9 @@ If you turn on **Sync to a dashboard** and enter an address, it sends those dail
 
 ## What it does not do
 No accounts, no analytics, no ads, no selling or sharing data, and no access to any other website.
+
+## The Mac app
+In Safari on a Mac, the extension comes inside a small app from the Mac App Store. The app only shows how to turn the extension on in Safari. It stores nothing, makes no network requests and collects no data.
 
 ## Your control
 Export everything as JSON, or delete it all, from the extension's settings. Uninstalling removes all stored data.

@@ -106,3 +106,20 @@ test('only images the AI made are counted, not pictures from the web', () => {
   assert.equal(g(byId.claude, 'blob:https://claude.ai/1', null, 'claude.ai'), false, 'Claude does not generate images');
   assert.equal(g(byId.copilot, 'not a url', null, 'copilot.microsoft.com'), false);
 });
+
+test('Mac app: identifiers, version and bundled files match the extension', () => {
+  const dir = path.join(root, 'safari');
+  const project = fs.readFileSync(path.join(dir, 'AI Footprint.xcodeproj', 'project.xcproj'), 'utf8');
+  const ids = [...project.matchAll(/"PRODUCT_BUNDLE_IDENTIFIER": "([^"]+)"/g)].map(m => m[1]).sort();
+  // Never change these once the app is on the App Store.
+  assert.deepEqual(ids, ['com.rishinkalra.aifootprint', 'com.rishinkalra.aifootprint.Extension']);
+  const controller = fs.readFileSync(path.join(dir, 'AI Footprint', 'ViewController.swift'), 'utf8');
+  assert.match(controller, /extensionBundleIdentifier = "com\.rishinkalra\.aifootprint\.Extension"/);
+  const versions = [...new Set([...project.matchAll(/"MARKETING_VERSION": "([^"]+)"/g)].map(m => m[1]))];
+  assert.deepEqual(versions, [manifest.version]);
+  // The extension target bundles dist/safari, which tools/build.js writes from these files.
+  const bundled = [...project.matchAll(/"path": "\.\.\/\.\.\/dist\/safari\/([^"]+)"/g)].map(m => m[1]).sort();
+  assert.deepEqual(bundled, ['PRIVACY.md', '_locales', 'fonts', 'icons', 'manifest.json', 'src']);
+  for (const f of bundled) assert.ok(fs.existsSync(path.join(root, f)), f);
+  assert.ok(!project.includes('/Users/'), 'project paths must be relative');
+});
