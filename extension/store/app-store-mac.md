@@ -1,12 +1,12 @@
 # Mac App Store listing
 
-The Mac app in `extension/safari/` carries the Safari extension. This file holds everything App Store Connect asks for, so it can be filled in, or checked, from one place. Nothing here has been entered in App Store Connect yet.
+The Mac app in `extension/safari/` carries the Safari extension. This file holds everything App Store Connect asks for, so it can be filled in, or checked, from one place. `asc_mac.py` enters it through the App Store Connect API.
 
 ## The app
 
 | Field | Value |
 |---|---|
-| Platform | macOS only (iPhone and iPad can be added to the same app record later) |
+| App Store Connect app | 6852296011, created 26 Dec 2026 (macOS; iPhone and iPad can be added to the same record later) |
 | Bundle ID | `com.rishinkalra.aifootprint` (extension: `com.rishinkalra.aifootprint.Extension`). Confirmed by Rishin on 26 Dec 2026; never change it after the first upload |
 | Team | GAQ4N46VPX |
 | SKU | `ai-footprint-mac` |
@@ -21,18 +21,18 @@ The Mac app in `extension/safari/` carries the Safari extension. This file holds
 
 ## Text
 
-**Name** (30 max): `AI Footprint`
+**Name** (30 max, 28 used): `AI Footprint: Energy & Water`. Plain "AI Footprint" was already taken on the App Store.
 
-**Subtitle** (30 max, 29 used): `AI energy & water use tracker`
+**Subtitle** (30 max, 27 used): `Carbon tracker for AI chats`
 
 **Promotional text** (170 max, 124 used):
 
 > Every AI reply uses a little energy and water. AI Footprint shows how much, right under the reply, in terms you can picture.
 
-**Keywords** (100 max, 100 used; no words from the name or subtitle, and no other companies' names, per guideline 2.3.7):
+**Keywords** (100 max, 99 used; no words from the name or subtitle, and no other companies' names, per guideline 2.3.7):
 
 ```
-carbon,co2,climate,electricity,sustainability,emissions,eco,green,chatbot,llm,power,environment,watt
+co2,climate,electricity,sustainability,emissions,eco,green,chatbot,llm,power,environment,watt,usage
 ```
 
 **Description:**
@@ -97,8 +97,9 @@ Mac App Store screenshots must be 16:10. These five are 1280×800, an accepted s
 >
 > No account, sign-in or purchase is needed. The source code is public: https://github.com/rishinkalra/ai-footprint
 
-## Still to do (in this order, each needs Rishin's go-ahead)
+## Steps (each needs Rishin's go-ahead)
 
-1. Create the app record in App Store Connect (web only: name "AI Footprint", platform macOS, bundle ID above, SKU above).
+1. ~~Create the app record~~ (done 26 Dec 2026).
 2. `bash tools/safari-app.sh upload` from `extension/`, then wait for processing.
-3. Fill in the fields above, upload the five screenshots, set App Privacy to "Data Not Collected", attach the build and submit for review.
+3. `python3.14 store/asc_mac.py --build N` enters the text, categories, age rating, price, review notes and screenshots, and attaches the build. App Privacy ("Data Not Collected") is set on the web.
+4. Submit for review.

@@ -16,6 +16,11 @@ test('content script runs on exactly the supported sites', () => {
 test('store listing limits', () => {
   assert.ok(messages.extName.message.length <= 75);
   assert.ok(messages.extDescription.message.length <= 132);
+  // Safari and the Mac App Store's upload check: 40 and 112 characters.
+  const { safariManifest } = require('../tools/build');
+  const key = v => v.replace(/^__MSG_(\w+)__$/, '$1');
+  assert.ok(messages[key(safariManifest().name)].message.length <= 40);
+  assert.ok(messages[key(safariManifest().description)].message.length <= 112);
 });
 
 test('asks only for storage, alarms and the eight AI sites', () => {

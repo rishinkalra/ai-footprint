@@ -46,6 +46,9 @@ function safariManifest() {
   // Safari runs Manifest V3 background scripts as a non-persistent page (it rejects
   // the `persistent` key, and its service-worker support varies by version).
   m.background = { scripts: BACKGROUND.map(f => 'src/' + f) };
+  // Safari (and the App Store's check) allows a 40-character name and a 112-character description.
+  m.name = '__MSG_extNameSafari__';
+  m.description = '__MSG_extDescriptionSafari__';
   return m;
 }
 
