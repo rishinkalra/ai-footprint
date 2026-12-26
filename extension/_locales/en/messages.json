@@ -4,5 +4,13 @@
   },
   "extDescription": {
     "message": "See how much energy, water, CO₂ and money your ChatGPT, Claude, Gemini and Copilot replies use. Private: stays in your browser."
+  },
+  "extNameSafari": {
+    "message": "AI Footprint: AI energy & water tracker",
+    "description": "Safari allows 40 characters"
+  },
+  "extDescriptionSafari": {
+    "message": "See the energy, water, CO₂ and cost of your ChatGPT, Claude, Gemini and Copilot replies. Stays on your Mac.",
+    "description": "Safari allows 112 characters"
   }
 }

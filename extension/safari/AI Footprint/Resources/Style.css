@@ -1,0 +1,136 @@
+/* Welcome window. Colours follow brand/README.md ("Moss & daylight"). */
+* {
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    cursor: default;
+    box-sizing: border-box;
+}
+
+:root {
+    color-scheme: light dark;
+    --paper: #f3f5f0;
+    --surface: #ffffff;
+    --ink: #14211a;
+    --muted: #5d6b63;
+    --moss: #2d7a4f;
+    --line: #dde3da;
+    --on-moss: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --paper: #0d1310;
+        --surface: #141c17;
+        --ink: #e8efe9;
+        --muted: #93a198;
+        --moss: #6cc996;
+        --line: #26332b;
+        --on-moss: #0d1310;
+    }
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+main {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px 40px;
+    text-align: center;
+}
+
+.icon {
+    border-radius: 20px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.lead {
+    margin: 0;
+    color: var(--muted);
+    max-width: 420px;
+}
+
+.steps {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px 18px;
+    text-align: left;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-weight: 600;
+}
+
+.dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+}
+
+body.state-on .dot {
+    background: var(--moss);
+}
+
+ol {
+    margin: 0 0 14px;
+    padding-left: 20px;
+}
+
+li + li {
+    margin-top: 6px;
+}
+
+body.state-on .step-enable {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+button {
+    display: block;
+    width: 100%;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--moss);
+    color: var(--on-moss);
+    font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+button:active {
+    filter: brightness(0.92);
+}
+
+.fine {
+    margin: 0;
+    max-width: 420px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+body:not(.state-on, .state-off) :is(.state-on, .state-off) { display: none; }
+body.state-on :is(.state-off, .state-unknown) { display: none; }
+body.state-off :is(.state-on, .state-unknown) { display: none; }
